@@ -286,6 +286,15 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       function vc(v, s) {
         return '<td><span class="v"' + sty(s) + '>' + (v === null || v === undefined || v === '' ? '—' : esc(v)) + '</span></td>';
       }
+      /* 总云列（广州专属）：有 FY-4B 实测时并排显示「预测% / 实测%」，
+         实测 > 预测 → 红色（实际云比预报多），实测 < 预测 → 绿色；无观测按原样显示 */
+      function totCell(r) {
+        var t = (r.total === null || r.total === undefined || r.total === '') ? null : r.total;
+        if (r.obs === undefined || r.obs === null || t === null) return vc(r.total, r.totS);
+        var col = (r.obs > t) ? '#dc2626' : (r.obs < t ? '#16a34a' : '');
+        return '<td title="预测% / FY-4B卫星实测%"><span class="v"' + sty(r.totS) +
+          (col ? ';color:' + col : '') + '>' + esc(t) + '% / ' + esc(r.obs) + '%</span></td>';
+      }
       h += '<tr class="hr' + df + '">' +
         '<th class="time">' + esc(r.time) + '</th>' +
         '<td><span class="v wx"' +
@@ -296,7 +305,7 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
         vc(r.low, r.lowS) +
         vc(r.mid, r.midS) +
         vc(r.high, r.highS) +
-        vc(r.total, r.totS) +
+        totCell(r) +
         vc(r.hum, r.humS) +
         vc(r.vis, r.visS) +
         vc(r.aod, r.aodS) +
