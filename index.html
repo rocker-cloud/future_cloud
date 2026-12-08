@@ -99,6 +99,12 @@ table.dsum thead tr:first-child th{background:#1e3a8a;text-align:left}
 table.dsum thead th .dsum-avg{color:#fde047;font-weight:600}
 /* 日期列收到最窄（width:1% + nowrap） */
 table.dsum td.dsum-d{width:1%;text-align:left;font-weight:600;background:#f8fafc;padding:5px 4px}
+/* 多模型：速览每天两行的模型圆点/缩写；每天粗分隔线；逐小时每小时浅绿分隔线 */
+.dmodel-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 5px;vertical-align:1px}
+.dmodel-abbr{color:#64748b;font-size:11px;font-weight:500}
+table.dsum tbody tr.dsum-day-sep td{border-top:3px solid #1e3a8a}
+tbody tr.hour-sep td,tbody tr.hour-sep th.time{border-top:2px solid #4ade80}
+td.hrmodel{text-align:left !important;white-space:nowrap;font-size:12px;color:#334155}
 /* 天气/预测列：宽度容纳 6 个中文字，超出自动回行，数据左对齐 */
 table.dsum td.dwx,table.dsum td.dfx{width:6em;text-align:left;white-space:normal}
 .dsum-wx{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 6px;border-radius:5px;vertical-align:1px}
@@ -236,8 +242,17 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
     return (+p[1]) + '月' + (+p[2]) + '日' + wd;
   }
 
-  /* ---- 按日速览（无低云遮挡列，与 PHP showBlock=0 口径一致） ---- */
+  /* ---- 按日速览（无低云遮挡列，与 PHP showBlock=0 口径一致） ----
+     2026-12-08：多模型时每天两行（每个模型一行），日期格带模型圆点 + 缩写；
+     单模型（旧数据）仍是每天一行。 */
+  var MODEL_C = {
+    gfs_seamless: '#2563eb', ecmwf_ifs025: '#dc2626', icon_seamless: '#16a34a', icon_global: '#0891b2',
+    meteofrance_seamless: '#db2777', jma_seamless: '#ca8a04', ukmo_seamless: '#0d9488',
+    gem_seamless: '#9333ea', metno_seamless: '#0284c7'
+  };
   function daysTable(c, days) {
+    var multi = false;
+    for (var k = 0; k < days.length; k++) { if (days[k].mc) { multi = true; break; } }
     var h = '<section class="sec"><div class="dsum-hd">【按日速览】<span class="dsum-meta">城市：' +
       esc(c.city) + '，模型：' + esc(c.model || '—') + '</span></div>' +
       '<div class="scroll" style="max-height:none"><table class="dsum"><thead>' +
@@ -245,10 +260,13 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       '<th colspan="2">日出 (<span class="dsum-avg">' + esc(c.sunrise || '—') + '</span>)</th>' +
       '<th colspan="2">日落 (<span class="dsum-avg">' + esc(c.sunset || '—') + '</span>)</th></tr>' +
       '<tr><th>天气</th><th>预测</th><th>天气</th><th>预测</th></tr></thead><tbody>';
-    days.forEach(function (d) {
-      h += '<tr><td class="dsum-d">' + esc(dayLabel(d.date) || d.label) + '</td>';
-      ['rise', 'set'].forEach(function (k) {
-        var o = d[k];
+    days.forEach(function (d, idx) {
+      var sep = (multi && idx > 0 && days[idx - 1].date !== d.date) ? ' class="dsum-day-sep"' : '';
+      h += '<tr' + sep + '><td class="dsum-d">' + esc(dayLabel(d.date) || d.label) +
+        (multi ? ' <span class="dmodel-dot" style="background:' + esc(MODEL_C[d.mc] || '#64748b') +
+                 '"></span><span class="dmodel-abbr">' + esc(d.abbr || '') + '</span>' : '') + '</td>';
+      ['rise', 'set'].forEach(function (k2) {
+        var o = d[k2];
         if (!o) { h += '<td class="dwx">—</td><td class="dfx">—</td>'; return; }
         h += '<td class="dwx"><span class="dsum-wx"' +
           (o.bg ? ' style="background:' + esc(o.bg) + ';color:' + esc(o.fg || '#1f2733') + '"' : '') + '>' +
@@ -266,21 +284,36 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       '</div></section>';
   }
 
-  /* ---- 逐小时明细（无低云遮挡列；表头配色与 PHP 一致；每天首行黑色分隔线） ---- */
-  function hoursTable(hours) {
-    var h = '<section class="sec"><div class="dsum-hd">【逐小时明细】</div><div class="scroll"><table><thead>' +
-      '<tr><th class="time" rowspan="2">时间</th>' +
-      '<th class="group" colspan="9">ICON · DWD 德国</th>' +
-      '<th rowspan="2" style="background:#0f766e">云底<br>高度</th>' +
-      '<th rowspan="2" style="background:#7c2d12">火烧云<br>指数</th>' +
-      '<th rowspan="2" style="background:#475569">修正</th>' +
-      '<th rowspan="2" style="background:#1d4ed8">综合</th></tr>' +
-      '<tr><th>天气</th><th>风向(风力)</th><th>低云</th><th>中云</th><th>高云</th><th>总云量</th>' +
-      '<th>湿度</th><th>能见度</th><th style="background:#6d28d9">气溶胶<br>AOD</th></tr></thead><tbody>';
-    var prev = '';
+  /* ---- 逐小时明细（无低云遮挡列；表头配色与 PHP 一致；每天首行黑色分隔线） ----
+     2026-12-08：多模型时按「时间 × 模型」逐行展开，多一列「模型」；
+     单模型（旧数据）保持原两行表头（模型分组名用数据里的 model 文案）。 */
+  function hoursTable(hours, modelLabel) {
+    var multi = false;
+    for (var k = 0; k < hours.length; k++) { if (hours[k].mc) { multi = true; break; } }
+    var h = '<section class="sec"><div class="dsum-hd">【逐小时明细】</div><div class="scroll"><table><thead>';
+    if (multi) {
+      h += '<tr><th class="time">时间</th><th style="background:#334155">模型</th>' +
+        '<th>天气</th><th>风向(风力)</th><th>低云</th><th>中云</th><th>高云</th><th>总云量</th>' +
+        '<th>湿度</th><th>能见度</th><th style="background:#6d28d9">气溶胶<br>AOD</th>' +
+        '<th style="background:#0f766e">云底<br>高度</th><th style="background:#7c2d12">火烧云<br>指数</th>' +
+        '<th style="background:#475569">修正</th><th style="background:#1d4ed8">综合</th></tr>';
+    } else {
+      h += '<tr><th class="time" rowspan="2">时间</th>' +
+        '<th class="group" colspan="9">' + esc(modelLabel || '—') + '</th>' +
+        '<th rowspan="2" style="background:#0f766e">云底<br>高度</th>' +
+        '<th rowspan="2" style="background:#7c2d12">火烧云<br>指数</th>' +
+        '<th rowspan="2" style="background:#475569">修正</th>' +
+        '<th rowspan="2" style="background:#1d4ed8">综合</th></tr>' +
+        '<tr><th>天气</th><th>风向(风力)</th><th>低云</th><th>中云</th><th>高云</th><th>总云量</th>' +
+        '<th>湿度</th><th>能见度</th><th style="background:#6d28d9">气溶胶<br>AOD</th></tr>';
+    }
+    h += '</thead><tbody>';
+    var prevDate = '', prevTime = '';
     hours.forEach(function (r) {
-      var df = (prev !== '' && r.date !== prev) ? ' day-first' : '';
-      prev = r.date;
+      var cls = [];
+      if (prevDate !== '' && r.date !== prevDate) cls.push('day-first');
+      else if (multi && prevTime !== '' && r.time !== prevTime) cls.push('hour-sep');
+      prevDate = r.date; prevTime = r.time;
       var w = (r.windDeg !== null && r.windDeg !== undefined && r.wind)
         ? '<span class="warr" style="transform:rotate(' + esc(r.windDeg) + 'deg)">↑</span>' + esc(r.wind)
         : (r.wind || '—');
@@ -289,15 +322,18 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       }
       /* 总云列（广州专属）：有 FY-4B 实测时并排显示「预测% / 实测%」，
          实测 > 预测 → 红色（实际云比预报多），实测 < 预测 → 绿色；无观测按原样显示 */
-      function totCell(r) {
-        var t = (r.total === null || r.total === undefined || r.total === '') ? null : r.total;
-        if (r.obs === undefined || r.obs === null || t === null) return vc(r.total, r.totS);
-        var col = (r.obs > t) ? '#dc2626' : (r.obs < t ? '#16a34a' : '');
-        return '<td title="预测% / FY-4B卫星实测%"><span class="v"' + sty(r.totS) +
-          (col ? ';color:' + col : '') + '>' + esc(t) + '% / ' + esc(r.obs) + '%</span></td>';
+      function totCell(r2) {
+        var t = (r2.total === null || r2.total === undefined || r2.total === '') ? null : r2.total;
+        if (r2.obs === undefined || r2.obs === null || t === null) return vc(r2.total, r2.totS);
+        var col = (r2.obs > t) ? '#dc2626' : (r2.obs < t ? '#16a34a' : '');
+        return '<td title="预测% / FY-4B卫星实测%"><span class="v"' + sty(r2.totS) +
+          (col ? ';color:' + col : '') + '>' + esc(t) + '% / ' + esc(r2.obs) + '%</span></td>';
       }
-      h += '<tr class="hr' + df + '">' +
+      h += '<tr class="hr' + (cls.length ? ' ' + cls.join(' ') : '') + '">' +
         '<th class="time">' + esc(r.time) + '</th>' +
+        (multi ? '<td class="hrmodel"><span class="dmodel-dot" style="background:' +
+                 esc(MODEL_C[r.mc] || '#64748b') + ';margin:0 4px 0 0"></span>' +
+                 esc(r.abbr || '') + '</td>' : '') +
         '<td><span class="v wx"' +
           (r.wxBg ? ' style="background:' + esc(r.wxBg) + ';color:' + esc(r.wxFg || '#1f2733') + ';display:inline-block"' : ' style="display:inline-block"') +
           '>' + esc(r.wx || '—') + '</span>' +
@@ -327,7 +363,7 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
     if (!days.length && !hours.length) { $out.innerHTML = emptyBox(); return; }
     var html = '';
     if (days.length) html += daysTable(c, days);
-    if (hours.length) html += hoursTable(hours);
+    if (hours.length) html += hoursTable(hours, c.model);
     $out.innerHTML = html;
   }
 
