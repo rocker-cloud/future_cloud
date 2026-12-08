@@ -51,6 +51,8 @@ thead th{position:sticky;top:0;background:#0f172a;color:#fff;font-weight:600;pad
 thead th.time{background:#1e293b;left:0;z-index:3;text-align:left}
 thead th.group{background:#1e3a8a}
 thead tr:last-child th{top:34px;z-index:2;background:#0f172a}
+/* 多模型只有一行表头（tr:only-child 同 tr:last-child）：不要按两行表头下移 34px */
+thead tr:only-child th{top:0}
 tbody th.time{position:sticky;left:0;background:#f8fafc;z-index:1;text-align:left;border:1px solid var(--line);
   font-weight:600;white-space:nowrap;padding:6px 4px;font-size:11.5px;font-variant-numeric:tabular-nums}
 tbody tr:nth-child(even) th.time{background:#eef2f7}
