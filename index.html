@@ -56,9 +56,7 @@ thead tr:only-child th{top:0}
 tbody th.time{position:sticky;left:0;background:#f8fafc;z-index:1;text-align:left;border:1px solid var(--line);
   font-weight:600;white-space:nowrap;padding:6px 4px;font-size:11.5px;font-variant-numeric:tabular-nums}
 tbody tr:nth-child(even) th.time{background:#eef2f7}
-.dsum-note{font-size:12px;color:#64748b;margin-top:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.dsum-note a{color:#2563eb;text-decoration:none}
-.dsum-note a:hover{text-decoration:underline}
+.dsum-note{font-size:12px;color:#64748b;margin-top:6px}
 .fb-btns{margin-top:9px;display:flex;gap:10px;flex-wrap:wrap}
 .fb-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border:none;border-radius:20px;
   font-size:13.5px;font-weight:700;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);
@@ -280,7 +278,7 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       });
       h += '</tr>';
     });
-    return h + '</tbody></table></div><div class="dsum-note"><span>预测数据仅供参考，跑空自负，网址：<a href="https://rocker-cloud.github.io/future_cloud" target="_blank" rel="noopener">https://rocker-cloud.github.io/future_cloud</a></span></div>' +
+    return h + '</tbody></table></div><div class="dsum-note">预测数据仅供参考，跑空自负，网址：<a href="https://rocker-cloud.github.io/future_cloud" target="_blank" rel="noopener">https://rocker-cloud.github.io/future_cloud</a></div>' +
       '<div class="dsum-note">友情提醒：预测时间越长波动越大，临近朝晚霞6小时内准确率高。</div>' +
       '<div class="fb-btns">' +
       '<button type="button" class="fb-btn fb-ok" onclick="fbClick(1)">👍 今天预测准</button>' +
@@ -324,6 +322,15 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
       function vc(v, s) {
         return '<td><span class="v"' + sty(s) + '>' + (v === null || v === undefined || v === '' ? '—' : esc(v)) + '</span></td>';
       }
+      /* 总云列（广州专属）：有 FY-4B 实测时并排显示「预测% / 实测%」，
+         实测 > 预测 → 红色（实际云比预报多），实测 < 预测 → 绿色；无观测按原样显示 */
+      function totCell(r2) {
+        var t = (r2.total === null || r2.total === undefined || r2.total === '') ? null : r2.total;
+        if (r2.obs === undefined || r2.obs === null || t === null) return vc(r2.total, r2.totS);
+        var col = (r2.obs > t) ? '#dc2626' : (r2.obs < t ? '#16a34a' : '');
+        return '<td title="预测% / FY-4B卫星实测%"><span class="v"' + sty(r2.totS) +
+          (col ? ';color:' + col : '') + '>' + esc(t) + '% / ' + esc(r2.obs) + '%</span></td>';
+      }
       h += '<tr class="hr' + (cls.length ? ' ' + cls.join(' ') : '') + '">' +
         '<th class="time">' + esc(r.time) + '</th>' +
         (multi ? '<td class="hrmodel"><span class="dmodel-dot" style="background:' +
@@ -337,7 +344,7 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
         vc(r.low, r.lowS) +
         vc(r.mid, r.midS) +
         vc(r.high, r.highS) +
-        vc(r.total, r.totS) +
+        totCell(r) +
         vc(r.hum, r.humS) +
         vc(r.vis, r.visS) +
         vc(r.aod, r.aodS) +
