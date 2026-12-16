@@ -216,10 +216,23 @@ table.dsum tbody tr:hover td.dsum-d{background:#dbeafe}
     for (var j = 0; j < p.length && i < q.length; j++) { if (p.charAt(j) === q.charAt(i)) i++; }
     return i === q.length;
   }
+  /* 2026-12-16：城市搜索别名——清单用 hongkong/aomen，用户常按普通话拼音 xianggang/macau 搜。
+     键 = 别名，值 = 清单里的中文城市名（命中别名即视为命中该城市）。 */
+  var CITY_ALIAS = {
+    xianggang: '香港', hongkong: '香港', hk: '香港',
+    macau: '澳门', aomen: '澳门', mo: '澳门',
+    guangzhou: '广州',gz: '广州',
+    shenzhen: '深圳', sz: '深圳',
+    beijing: '北京', shanghai: '上海', chongqing: '重庆',
+    taipei: '台北', xiangan: '香港'
+  };
   function matchCity(k, q) {
     if (!q) return true;
     var py = ((META[k] && META[k].pinyin) || '').toLowerCase();
-    return k.toLowerCase().indexOf(q) >= 0 || py.indexOf(q) >= 0 || subseq(py, q);
+    if (k.toLowerCase().indexOf(q) >= 0 || py.indexOf(q) >= 0 || subseq(py, q)) return true;
+    /* 别名：查询词归一化到中文城市名（支持 xianggang → 香港、macau → 澳门） */
+    var a = CITY_ALIAS[q];
+    return !!a && k === a;
   }
   function renderList() {
     var q = $in.value.trim().toLowerCase();
